@@ -548,7 +548,13 @@ public class HillDriveGame : MonoBehaviour
         vehicleIndex = Mathf.Clamp(index,0,vehicles.Length-1);
         VehicleProfile vehicle = vehicles[vehicleIndex];
         body.mass = vehicle.mass;
-        body.centerOfMass = new Vector3(0f,vehicle.bike ? -.12f : -.36f,0f);
+        body.centerOfMass = new Vector3(0f,vehicle.bike ? -.16f : -.36f,0f);
+        BoxCollider bodyCollider = body.GetComponent<BoxCollider>();
+        if (bodyCollider != null)
+        {
+            bodyCollider.size = vehicle.bike ? new Vector3(1.55f,.42f,.48f) : new Vector3(2.65f,.72f,.96f);
+            bodyCollider.center = vehicle.bike ? new Vector3(-.05f,-.03f,0f) : new Vector3(-.02f,.02f,0f);
+        }
 
         float spacing = vehicle.bike ? .78f : .82f;
         float wheelY = vehicle.bike ? -.50f : -.36f;
@@ -569,6 +575,8 @@ public class HillDriveGame : MonoBehaviour
         body.velocity = Vector3.zero;
         body.angularVelocity = Vector3.zero;
         body.rotation = Quaternion.identity;
+        steeringInput = 0f;
+        tiltInput = 0f;
         SyncWheelVisuals();
     }
 
@@ -904,7 +912,7 @@ public class HillDriveGame : MonoBehaviour
     {
         mapIndex = (index + maps.Length) % maps.Length;
         BuildWorld();
-        startPosition = new Vector3(0f,TerrainHeight(0f) + 1.45f,0f);
+        startPosition = new Vector3(0f,TerrainHeight(0f) + 1.05f,0f);
         if (gameCamera != null) gameCamera.backgroundColor = ActiveMap.sky;
         ResetCar(true);
         distance = 0f;
