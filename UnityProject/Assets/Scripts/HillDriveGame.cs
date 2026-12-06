@@ -192,6 +192,7 @@ public class HillDriveGame : MonoBehaviour
         Vector3[] vertices = new Vector3[(TerrainSegments + 1) * rows];
         int[] groundTriangles = new int[TerrainSegments * 2 * 6];
         int[] roadTriangles = new int[TerrainSegments * 6];
+        int[] collisionTriangles = new int[TerrainSegments * (rows - 1) * 6];
 
         for (int i = 0; i <= TerrainSegments; i++)
         {
@@ -203,6 +204,7 @@ public class HillDriveGame : MonoBehaviour
 
         int groundIndex = 0;
         int roadIndex = 0;
+        int collisionIndex = 0;
         for (int i = 0; i < TerrainSegments; i++)
         {
             for (int row = 0; row < rows - 1; row++)
@@ -212,24 +214,19 @@ public class HillDriveGame : MonoBehaviour
                 int c = i * rows + row + 1;
                 int d = (i + 1) * rows + row + 1;
 
-                if (row == 1)
-                {
-                    roadTriangles[roadIndex++] = a;
-                    roadTriangles[roadIndex++] = c;
-                    roadTriangles[roadIndex++] = b;
-                    roadTriangles[roadIndex++] = b;
-                    roadTriangles[roadIndex++] = c;
-                    roadTriangles[roadIndex++] = d;
-                }
-                else
-                {
-                    groundTriangles[groundIndex++] = a;
-                    groundTriangles[groundIndex++] = c;
-                    groundTriangles[groundIndex++] = b;
-                    groundTriangles[groundIndex++] = b;
-                    groundTriangles[groundIndex++] = c;
-                    groundTriangles[groundIndex++] = d;
-                }
+                int[] target = row == 1 ? roadTriangles : groundTriangles;
+                int index = row == 1 ? roadIndex : groundIndex;
+                target[index] = a; target[index + 1] = c; target[index + 2] = b;
+                target[index + 3] = b; target[index + 4] = c; target[index + 5] = d;
+                collisionTriangles[collisionIndex++] = a;
+                collisionTriangles[collisionIndex++] = c;
+                collisionTriangles[collisionIndex++] = b;
+                collisionTriangles[collisionIndex++] = b;
+                collisionTriangles[collisionIndex++] = c;
+                collisionTriangles[collisionIndex++] = d;
+
+                if (row == 1) roadIndex += 6;
+                else groundIndex += 6;
             }
         }
 
@@ -247,7 +244,14 @@ public class HillDriveGame : MonoBehaviour
         terrain.AddComponent<MeshFilter>().sharedMesh = mesh;
         MeshRenderer renderer = terrain.AddComponent<MeshRenderer>();
         renderer.sharedMaterials = new Material[] { GetMaterial(ActiveMap.ground), GetMaterial(ActiveMap.road) };
-        terrain.AddComponent<MeshCollider>().sharedMesh = mesh;
+        // Keep collision as a single-submesh mesh so every shoulder and the road are included.
+        Mesh collisionMesh = new Mesh();
+        collisionMesh.name = "HDI Road Collision Mesh";
+        collisionMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        collisionMesh.vertices = vertices;
+        collisionMesh.triangles = collisionTriangles;
+        collisionMesh.RecalculateNormals();
+        terrain.AddComponent<MeshCollider>().sharedMesh = collisionMesh;
 
         BuildBackdrop();
         BuildPickups();
