@@ -12,6 +12,11 @@ This repository is being developed as an original 3D hill-driving game. It is no
 ## Current status
 The existing Android WebView/HTML build is an early 2D prototype. The new `UnityProject/Assets/Scripts/HillDriveGame.cs` is the first Unity 3D gameplay prototype. It creates a basic scene at runtime using Unity primitives and procedural terrain. It is a starting point, not a finished or tested APK.
 
+## 3D garage milestone (new)
+`UnityProject/Assets/Scripts/GarageShowroom.cs` adds a standalone procedural showroom with a detailed generic off-road SUV blockout (doors, windows, grille, lights, bumpers, spare wheel) and three motorcycle blockouts (commuter, sport, adventure). The showroom has auto-rotating previews, wheel-spin animation, vehicle selection and specification cards (top speed, power, weight, grip). All geometry is generated from Unity primitives; these are original low-poly placeholders, not licensed manufacturer models or final production assets.
+
+To run the garage, create/open a Unity 3D Core project, copy `GarageShowroom.cs` into `Assets/Scripts`, create an empty GameObject named `GarageBootstrap`, attach the `GarageShowroom` component, and press Play. If the scene already has a camera, it will be reused as the showroom camera. Use the Previous/Next buttons to browse the four prototypes.
+
 ## Run the 3D prototype
 1. Install Unity Hub and a current Unity 3D LTS editor.
 2. Create a new **3D Core** project.
@@ -23,8 +28,9 @@ The existing Android WebView/HTML build is an early 2D prototype. The new `Unity
 1. Improve WheelCollider suspension, spring/damper tuning and wheel friction curves (prototype tuning added).
 2. Add distinct procedural placeholder shapes for SUV and bike classes, plus a selectable test garage (added; real 3D assets still needed).
 3. Refine touch controls, camera follow and responsive HUD (first pass added).
-4. Add more environments, obstacles, fuel, checkpoints and proper game economy.
-5. Replace placeholder art with original/licensed vehicle models, then profile, optimize and test on Android before a release build.
+4. Build the dedicated 3D garage and procedural vehicle previews (first blockout added; requires Unity testing).
+5. Add game environments: Himalayan mountains, village roads, desert, mud/rock tracks, bridges and ramps.
+6. Replace procedural blockouts with original or properly licensed production assets, then profile and test on Android.
 
 ## Controls
 - Right Arrow / D: drive
