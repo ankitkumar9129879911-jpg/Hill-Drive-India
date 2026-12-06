@@ -20,16 +20,19 @@ The existing Android WebView/HTML build is an early 2D prototype. The new `Unity
 5. For Android, install Android Build Support (SDK, NDK and OpenJDK) through Unity Hub, then switch the build platform to Android.
 
 ## Planned milestones
-1. Stable vehicle suspension, wheel grip and hill physics.
-2. Touch controls and responsive HUD.
-3. Garage with original vehicle models and unlock progression.
-4. More environments, obstacles, fuel and checkpoints.
-5. Android optimization, testing and signed release build.
+1. Improve WheelCollider suspension, spring/damper tuning and wheel friction curves (prototype tuning added).
+2. Add distinct procedural placeholder shapes for SUV and bike classes, plus a selectable test garage (added; real 3D assets still needed).
+3. Refine touch controls, camera follow and responsive HUD (first pass added).
+4. Add more environments, obstacles, fuel, checkpoints and proper game economy.
+5. Replace placeholder art with original/licensed vehicle models, then profile, optimize and test on Android before a release build.
 
 ## Controls
 - Right Arrow / D: drive
 - Left Arrow / A: reverse
 - R: reset vehicle
-- On-screen buttons: touch controls
+- On-screen buttons: hold REVERSE or DRIVE; GARAGE opens vehicle selection; RESET returns the vehicle to the start.
+
+## Physics and art notes
+The current prototype uses Unity WheelCollider components with configurable spring, damper, suspension travel, forward friction and sideways friction. SUV and bike silhouettes are assembled from Unity primitive meshes at runtime. These are blockout visuals and starter handling values, not realistic manufacturer-specific simulations or final vehicle models. The bike handling and all suspension values need in-editor playtesting and tuning.
 
 All vehicles, brands and badges will need appropriately licensed or original assets before public release.
