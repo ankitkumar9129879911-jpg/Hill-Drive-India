@@ -17,3 +17,7 @@ The build creates a debug APK using GitHub Actions. It is a playable 2D WebView 
 - Unlimited test coins and diamonds
 - Local best-distance save
 - No payments or real-money purchases
+
+
+## Unity 3D garage prototype
+A separate Unity 3D garage blockout is in `UnityProject/Assets/Scripts/GarageShowroom.cs`. It creates an original SUV-style preview and three motorcycle categories from low-poly Unity primitives, with an auto-rotating display, wheel-spin animation, vehicle selection and basic specification cards. See `UNITY_3D_SETUP.md`. This is source code only; it has not yet been compiled or tested in Unity, and it is not included in the existing 2D Android APK workflow.
