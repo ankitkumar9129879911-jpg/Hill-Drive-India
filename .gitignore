@@ -1,0 +1,27 @@
+# Unity generated folders
+UnityProject/[Ll]ibrary/
+UnityProject/[Tt]emp/
+UnityProject/[Oo]bj/
+UnityProject/[Bb]uild/
+UnityProject/[Bb]uilds/
+UnityProject/[Ll]ogs/
+UnityProject/[Uu]ser[Ss]ettings/
+UnityProject/MemoryCaptures/
+UnityProject/Recordings/
+
+# IDE/editor files
+.vs/
+.idea/
+*.csproj
+*.sln
+*.user
+*.suo
+*.tmp
+*.log
+
+# Android/Gradle outputs
+.gradle/
+local.properties
+**/build/
+*.apk
+*.aab
