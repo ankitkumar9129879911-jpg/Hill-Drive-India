@@ -12,10 +12,10 @@ This repository is being developed as an original 3D hill-driving game. It is no
 ## Current status
 The existing Android WebView/HTML build is an early 2D prototype. The new `UnityProject/Assets/Scripts/HillDriveGame.cs` is the first Unity 3D gameplay prototype. It creates a basic scene at runtime using Unity primitives and procedural terrain. It is a starting point, not a finished or tested APK.
 
-## 3D garage milestone (new)
-`UnityProject/Assets/Scripts/GarageShowroom.cs` adds a standalone procedural showroom with a detailed generic off-road SUV blockout (doors, windows, grille, lights, bumpers, spare wheel) and three motorcycle blockouts (commuter, sport, adventure). The showroom has auto-rotating previews, wheel-spin animation, vehicle selection and specification cards (top speed, power, weight, grip). All geometry is generated from Unity primitives; these are original low-poly placeholders, not licensed manufacturer models or final production assets.
+## 3D garage milestone (upgraded)
+`UnityProject/Assets/Scripts/GarageShowroom.cs` builds an original procedural showroom and four low-poly vehicle blockouts. The SUV includes cabin dashboard/seats, door handles, mirrors, alloy-style rims, front/rear lights and indicators, roof rails/roll-cage bars, bumpers and a rear spare tyre. Motorcycle variants include chain/sprocket visuals, exhaust, sport fairings, an adventure windshield and a steerable front fork assembly. Garage UI shows vehicle name/category and placeholder speed, power, weight and grip values. Preview supports drag-to-rotate, pinch or buttons to zoom, paint cycling, vehicle selection, animated wheel spin and steering buttons. Touch and mouse input are supported.
 
-To run the garage, create/open a Unity 3D Core project, copy `GarageShowroom.cs` into `Assets/Scripts`, create an empty GameObject named `GarageBootstrap`, attach the `GarageShowroom` component, and press Play. If the scene already has a camera, it will be reused as the showroom camera. Use the Previous/Next buttons to browse the four prototypes.
+To run the garage, create/open a Unity 3D Core project, copy `GarageShowroom.cs` into `Assets/Scripts`, create an empty GameObject named `GarageBootstrap`, attach the `GarageShowroom` component, and press Play. The script creates its own showroom camera if the scene has no Main Camera. All geometry is made from Unity primitives: original low-poly blockouts, not manufacturer-accurate models or licensed production assets.
 
 ## Run the 3D prototype
 1. Install Unity Hub and a current Unity 3D LTS editor.
@@ -38,7 +38,7 @@ To run the garage, create/open a Unity 3D Core project, copy `GarageShowroom.cs`
 - R: reset vehicle
 - On-screen buttons: hold REVERSE or DRIVE; GARAGE opens vehicle selection; RESET returns the vehicle to the start.
 
-## Physics and art notes
-The current prototype uses Unity WheelCollider components with configurable spring, damper, suspension travel, forward friction and sideways friction. SUV and bike silhouettes are assembled from Unity primitive meshes at runtime. These are blockout visuals and starter handling values, not realistic manufacturer-specific simulations or final vehicle models. The bike handling and all suspension values need in-editor playtesting and tuning.
+## Physics, mobile and art notes
+The garage uses low-poly Unity primitives and removes primitive colliders from cosmetic parts to reduce overhead. This is a mobile-conscious first pass, not full optimization: materials are currently assigned per part, and draw calls, memory and frame rate still need profiling on target Android devices. Vehicle specification numbers are illustrative gameplay placeholders, not verified real-world specifications. The showroom wheel-spin and bike fork steering are preview animations; the separate driving prototype's WheelCollider suspension still needs in-editor testing and tuning. Models are blockouts, not realistic manufacturer-specific assets.
 
 All vehicles, brands and badges will need appropriately licensed or original assets before public release.
