@@ -64,11 +64,12 @@ public class HillDriveGame : MonoBehaviour
     WheelCollider rearWheel, frontWheel;
     Transform rearWheelVisual, frontWheelVisual, vehicleVisual, worldRoot;
     Camera gameCamera;
-    AudioSource engineAudio, effectsAudio;
-    AudioClip engineClip, pickupClip;
+    AudioSource engineAudio, effectsAudio, ambienceAudio;
+    AudioClip engineClip, pickupClip, impactClip;
 
     int vehicleIndex, mapIndex, collectedCoins, engineLevel, suspensionLevel, fuelLevel, garageTab;
     float throttle, touchThrottle, distance, bestDistance, fuel, maxFuel = 100f;
+    float steeringInput, tiltInput, touchSteering, touchTilt, collisionCooldown;
     float boostTimer, magnetTimer, shieldTimer, cameraZoom = 6.2f;
     bool garageOpen, upgradesOpen, soundEnabled = true;
     Vector3 startPosition;
@@ -90,8 +91,15 @@ public class HillDriveGame : MonoBehaviour
 
     void Start()
     {
-        Application.targetFrameRate = 60;
+        Screen.orientation = ScreenOrientation.LandscapeLeft;
+        Application.sleepTimeout = SleepTimeout.NeverSleep;
+        Application.targetFrameRate = SystemInfo.processorCount <= 4 ? 30 : 60;
         QualitySettings.vSyncCount = 0;
+        QualitySettings.antiAliasing = 0;
+        QualitySettings.shadows = ShadowQuality.Disable;
+        QualitySettings.shadowDistance = 22f;
+        QualitySettings.pixelLightCount = 1;
+        QualitySettings.lodBias = .75f;
         Physics.defaultSolverIterations = 8;
         Physics.defaultSolverVelocityIterations = 2;
         BuildCatalog();
@@ -102,7 +110,7 @@ public class HillDriveGame : MonoBehaviour
         BuildWorld();
         BuildAudio();
 
-        startPosition = new Vector3(0f, TerrainHeight(0f) + 1.45f, 0f);
+        startPosition = new Vector3(0f, TerrainHeight(0f) + 1.05f, 0f);
         body.position = startPosition;
         body.rotation = startRotation;
         fuel = maxFuel;
@@ -254,6 +262,8 @@ public class HillDriveGame : MonoBehaviour
         terrain.AddComponent<MeshCollider>().sharedMesh = collisionMesh;
 
         BuildBackdrop();
+        BuildMapProps();
+        BuildObstacles();
         BuildPickups();
         if (gameCamera != null) gameCamera.backgroundColor = ActiveMap.sky;
     }
@@ -271,6 +281,126 @@ public class HillDriveGame : MonoBehaviour
             hill.GetComponent<Renderer>().sharedMaterial = GetMaterial(ActiveMap.distant);
             Collider col = hill.GetComponent<Collider>();
             if (col != null) Destroy(col);
+        }
+    }
+
+    void BuildMapProps()
+    {
+        // Small, low-poly biome props give each route a distinct silhouette.
+        for (int i = 0; i < 9; i++)
+        {
+            float x = 34f + i * 112f;
+            float y = TerrainHeight(x);
+            if (mapIndex == 0) // Indian village
+            {
+                GameObject house = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                house.name = "Village House Prop";
+                house.transform.SetParent(worldRoot, false);
+                house.transform.position = new Vector3(x, y + 1.25f, 5.4f);
+                house.transform.localScale = new Vector3(3.0f, 2.4f, 1.8f);
+                house.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.72f,.52f,.32f));
+                Collider houseCollider = house.GetComponent<Collider>();
+                if (houseCollider != null) Destroy(houseCollider);
+
+                GameObject roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                roof.name = "Village House Roof";
+                roof.transform.SetParent(worldRoot, false);
+                roof.transform.position = new Vector3(x, y + 2.55f, 5.4f);
+                roof.transform.localScale = new Vector3(3.25f,.22f,2.0f);
+                roof.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.40f,.18f,.12f));
+                Collider roofCollider = roof.GetComponent<Collider>();
+                if (roofCollider != null) Destroy(roofCollider);
+            }
+            else if (mapIndex == 1) // Himalayan pass
+            {
+                GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                rock.name = "Himalayan Boulder Prop";
+                rock.transform.SetParent(worldRoot, false);
+                rock.transform.position = new Vector3(x, y + 3.8f, 6.5f);
+                rock.transform.localScale = new Vector3(7f,5f,2.8f);
+                rock.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.58f,.63f,.66f));
+                Collider propCollider = rock.GetComponent<Collider>();
+                if (propCollider != null) Destroy(propCollider);
+            }
+            else if (mapIndex == 2) // Rajasthan desert
+            {
+                GameObject cactus = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                cactus.name = "Desert Cactus Prop";
+                cactus.transform.SetParent(worldRoot, false);
+                cactus.transform.position = new Vector3(x, y + 1.4f, 5.1f);
+                cactus.transform.localScale = new Vector3(.22f,1.4f,.22f);
+                cactus.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.20f,.40f,.18f));
+                Collider cactusCollider = cactus.GetComponent<Collider>();
+                if (cactusCollider != null) Destroy(cactusCollider);
+
+                GameObject arm = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                arm.name = "Desert Cactus Branch";
+                arm.transform.SetParent(worldRoot, false);
+                arm.transform.position = new Vector3(x + .35f,y + 1.7f,5.1f);
+                arm.transform.localScale = new Vector3(.12f,.55f,.12f);
+                arm.transform.rotation = Quaternion.Euler(0f,0f,90f);
+                arm.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.20f,.40f,.18f));
+                Collider armCollider = arm.GetComponent<Collider>();
+                if (armCollider != null) Destroy(armCollider);
+            }
+            else // Coastal highway
+            {
+                GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                trunk.name = "Coastal Palm Trunk";
+                trunk.transform.SetParent(worldRoot, false);
+                trunk.transform.position = new Vector3(x,y + 2.3f,5.7f);
+                trunk.transform.localScale = new Vector3(.18f,2.3f,.18f);
+                trunk.transform.rotation = Quaternion.Euler(0f,0f,-7f);
+                trunk.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.43f,.29f,.16f));
+                Collider trunkCollider = trunk.GetComponent<Collider>();
+                if (trunkCollider != null) Destroy(trunkCollider);
+
+                GameObject crown = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                crown.name = "Coastal Palm Crown";
+                crown.transform.SetParent(worldRoot, false);
+                crown.transform.position = new Vector3(x,y + 4.7f,5.7f);
+                crown.transform.localScale = new Vector3(1.5f,.55f,1.3f);
+                crown.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.15f,.42f,.22f));
+                Collider crownCollider = crown.GetComponent<Collider>();
+                if (crownCollider != null) Destroy(crownCollider);
+            }
+        }
+    }
+
+    void BuildObstacles()
+    {
+        // Static, low-profile obstacles are spread across the route for collision testing.
+        float[] positions = { 58f, 132f, 218f, 310f, 415f, 528f, 646f, 772f, 892f };
+        for (int i = 0; i < positions.Length; i++)
+        {
+            float x = positions[i];
+            float y = TerrainHeight(x);
+            PrimitiveType type = i % 3 == 0 ? PrimitiveType.Cube :
+                                 (i % 3 == 1 ? PrimitiveType.Sphere : PrimitiveType.Cylinder);
+            GameObject obstacle = GameObject.CreatePrimitive(type);
+            obstacle.name = "HDI Obstacle - " + (type == PrimitiveType.Cube ? "Ramp" :
+                (type == PrimitiveType.Sphere ? "Rock" : "Log"));
+            obstacle.transform.SetParent(worldRoot, false);
+            obstacle.transform.position = new Vector3(x, y + .28f, 0f);
+
+            if (type == PrimitiveType.Cube)
+            {
+                obstacle.transform.localScale = new Vector3(2.4f,.42f,3.4f);
+                obstacle.transform.rotation = Quaternion.Euler(0f,0f,12f);
+                obstacle.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.48f,.30f,.16f));
+            }
+            else if (type == PrimitiveType.Sphere)
+            {
+                obstacle.transform.position += new Vector3(0f,.16f,0f);
+                obstacle.transform.localScale = new Vector3(.95f,.78f,2.8f);
+                obstacle.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.38f,.40f,.39f));
+            }
+            else
+            {
+                obstacle.transform.localScale = new Vector3(.32f,1.45f,.32f);
+                obstacle.transform.rotation = Quaternion.Euler(90f,0f,0f);
+                obstacle.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.34f,.22f,.12f));
+            }
         }
     }
 
@@ -409,6 +539,7 @@ public class HillDriveGame : MonoBehaviour
         wheel.GetComponent<Renderer>().sharedMaterial = GetMaterial(new Color(.045f,.045f,.05f));
         Collider col = wheel.GetComponent<Collider>();
         if (col != null) Destroy(col);
+        HDIProceduralVehicleFactory.AddWheelDetail(wheel.transform);
         return wheel.transform;
     }
 
@@ -420,7 +551,7 @@ public class HillDriveGame : MonoBehaviour
         body.centerOfMass = new Vector3(0f,vehicle.bike ? -.12f : -.36f,0f);
 
         float spacing = vehicle.bike ? .78f : .82f;
-        float wheelY = vehicle.bike ? -.27f : -.36f;
+        float wheelY = vehicle.bike ? -.50f : -.36f;
         rearWheel.transform.localPosition = new Vector3(-spacing,wheelY,0f);
         frontWheel.transform.localPosition = new Vector3(spacing,wheelY,0f);
         rearWheel.radius = vehicle.wheelRadius;
@@ -447,68 +578,7 @@ public class HillDriveGame : MonoBehaviour
             Destroy(vehicleVisual.GetChild(i).gameObject);
 
         VehicleProfile v = vehicles[vehicleIndex];
-        Color glass = new Color(.12f,.25f,.32f);
-        Color metal = new Color(.58f,.61f,.64f);
-
-        if (v.bike)
-        {
-            AddPart("Motorcycle Frame",PrimitiveType.Cube,new Vector3(0f,-.10f,0f),new Vector3(1.05f,.16f,.20f),metal);
-            AddPart("Fuel Tank",PrimitiveType.Sphere,new Vector3(.05f,.16f,0f),new Vector3(.70f,.42f,.42f),v.paint);
-            AddPart("Seat",PrimitiveType.Cube,new Vector3(-.30f,.38f,0f),new Vector3(.72f,.13f,.37f),Color.black);
-            AddPart("Engine Block",PrimitiveType.Cube,new Vector3(-.03f,-.22f,0f),new Vector3(.40f,.38f,.32f),new Color(.28f,.30f,.32f));
-            AddPart("Exhaust",PrimitiveType.Cylinder,new Vector3(-.36f,-.18f,.22f),new Vector3(.07f,.62f,.07f),metal,new Vector3(0f,0f,75f));
-            AddPart("Front Fork",PrimitiveType.Cylinder,new Vector3(.57f,-.02f,0f),new Vector3(.055f,.72f,.055f),metal,new Vector3(0f,0f,-14f));
-            AddPart("Handlebar",PrimitiveType.Cube,new Vector3(.63f,.48f,0f),new Vector3(.45f,.06f,.32f),Color.black);
-            AddPart("Front Fender",PrimitiveType.Cube,new Vector3(.75f,.22f,0f),new Vector3(.48f,.07f,.40f),v.paint);
-
-            if (v.style == VehicleStyle.AdventureBike)
-            {
-                AddPart("Adventure Windscreen",PrimitiveType.Cube,new Vector3(.76f,.55f,0f),new Vector3(.08f,.42f,.36f),glass,new Vector3(0f,0f,-12f));
-                AddPart("Hand Guard Left",PrimitiveType.Cube,new Vector3(.65f,.48f,-.25f),new Vector3(.26f,.08f,.08f),v.paint);
-                AddPart("Hand Guard Right",PrimitiveType.Cube,new Vector3(.65f,.48f,.25f),new Vector3(.26f,.08f,.08f),v.paint);
-            }
-            else if (v.style == VehicleStyle.SportBike)
-                AddPart("Sport Fairing",PrimitiveType.Cube,new Vector3(.48f,.13f,0f),new Vector3(.48f,.42f,.46f),v.paint);
-            else if (v.style == VehicleStyle.CruiserBike)
-            {
-                AddPart("Cruiser Side Cover",PrimitiveType.Cube,new Vector3(-.18f,-.03f,.20f),new Vector3(.30f,.25f,.10f),v.paint);
-                AddPart("Wide Handlebar",PrimitiveType.Cube,new Vector3(.60f,.56f,0f),new Vector3(.60f,.05f,.34f),metal);
-            }
-            AddPart("Rear Mudguard",PrimitiveType.Cube,new Vector3(-.64f,.17f,0f),new Vector3(.40f,.08f,.38f),v.paint);
-        }
-        else
-        {
-            bool suv = v.style == VehicleStyle.SUV || v.style == VehicleStyle.Utility;
-            float bodyLength = suv ? 2.30f : 2.45f;
-            float cabinHeight = v.style == VehicleStyle.Sedan ? .48f : (suv ? .68f : .52f);
-            AddPart("Main Chassis",PrimitiveType.Cube,new Vector3(0f,-.08f,0f),new Vector3(bodyLength,.44f,.78f),v.paint);
-            AddPart("Front Bonnet",PrimitiveType.Cube,new Vector3(.78f,.18f,0f),new Vector3(.66f,.22f,.76f),v.paint);
-            AddPart("Cabin",PrimitiveType.Cube,new Vector3(-.10f,.34f,0f),new Vector3(suv ? 1.20f : 1.35f,cabinHeight,.70f),v.paint);
-            AddPart("Front Windshield",PrimitiveType.Cube,new Vector3(.34f,.42f,-.005f),new Vector3(.09f,.43f,.68f),glass,new Vector3(0f,0f,-16f));
-            AddPart("Rear Window",PrimitiveType.Cube,new Vector3(-.53f,.40f,-.005f),new Vector3(.08f,.40f,.67f),glass,new Vector3(0f,0f,12f));
-            AddPart("Side Window",PrimitiveType.Cube,new Vector3(-.10f,.43f,.357f),new Vector3(.62f,.32f,.018f),glass);
-            AddPart("Front Door Handle",PrimitiveType.Cube,new Vector3(.02f,.10f,.405f),new Vector3(.16f,.035f,.025f),metal);
-            AddPart("Rear Door Handle",PrimitiveType.Cube,new Vector3(-.43f,.10f,.405f),new Vector3(.16f,.035f,.025f),metal);
-            AddPart("Front Bumper",PrimitiveType.Cube,new Vector3(1.20f,-.16f,0f),new Vector3(.18f,.18f,.88f),metal);
-            AddPart("Rear Bumper",PrimitiveType.Cube,new Vector3(-1.18f,-.16f,0f),new Vector3(.16f,.18f,.84f),metal);
-            AddPart("Front Grille",PrimitiveType.Cube,new Vector3(1.18f,.02f,0f),new Vector3(.035f,.18f,.38f),Color.black);
-            AddPart("Headlamp Left",PrimitiveType.Cube,new Vector3(1.13f,.16f,-.27f),new Vector3(.05f,.14f,.18f),new Color(1f,.88f,.55f));
-            AddPart("Headlamp Right",PrimitiveType.Cube,new Vector3(1.13f,.16f,.27f),new Vector3(.05f,.14f,.18f),new Color(1f,.88f,.55f));
-            AddPart("Side Mirror",PrimitiveType.Cube,new Vector3(.35f,.39f,.48f),new Vector3(.18f,.08f,.12f),Color.black);
-
-            if (suv)
-            {
-                AddPart("Roof Rack",PrimitiveType.Cube,new Vector3(-.10f,.73f,0f),new Vector3(1.18f,.07f,.78f),Color.black);
-                AddPart("Rear Spare Tyre",PrimitiveType.Cylinder,new Vector3(-1.30f,.12f,0f),new Vector3(.42f,.16f,.42f),Color.black,new Vector3(0f,0f,90f));
-                AddPart("Front Wheel Arch",PrimitiveType.Cube,new Vector3(.76f,-.01f,.40f),new Vector3(.76f,.10f,.08f),Color.black);
-                AddPart("Rear Wheel Arch",PrimitiveType.Cube,new Vector3(-.76f,-.01f,.40f),new Vector3(.76f,.10f,.08f),Color.black);
-            }
-            else
-            {
-                AddPart("Rear Deck",PrimitiveType.Cube,new Vector3(-.88f,.16f,0f),new Vector3(.46f,.20f,.70f),v.paint);
-                AddPart("Rear Lamp",PrimitiveType.Cube,new Vector3(-1.20f,.02f,.25f),new Vector3(.05f,.16f,.18f),new Color(.8f,.06f,.05f));
-            }
-        }
+        HDIProceduralVehicleFactory.Build(vehicleVisual,v.name,v.bike,v.style.ToString(),v.paint);
     }
 
     void AddPart(string label, PrimitiveType shape, Vector3 position, Vector3 scale, Color color, Vector3? euler = null)
@@ -598,10 +668,62 @@ public class HillDriveGame : MonoBehaviour
         engineAudio.playOnAwake = false;
         engineAudio.volume = .10f;
         effectsAudio.volume = .30f;
-        engineClip = CreateToneClip("HDI Engine Tone",110f,.7f);
+        engineClip = CreateEngineClip();
         pickupClip = CreateToneClip("HDI Pickup Tone",660f,.12f);
+        impactClip = CreateToneClip("HDI Obstacle Impact",82f,.20f);
         engineAudio.clip = engineClip;
-        if (soundEnabled) engineAudio.Play();
+
+        ambienceAudio = audioRoot.AddComponent<AudioSource>();
+        ambienceAudio.loop = true;
+        ambienceAudio.playOnAwake = false;
+        ambienceAudio.volume = .035f;
+        ambienceAudio.clip = CreateAmbienceClip();
+
+        if (soundEnabled)
+        {
+            engineAudio.Play();
+            ambienceAudio.Play();
+        }
+    }
+
+    AudioClip CreateEngineClip()
+    {
+        const int sampleRate = 22050;
+        const float seconds = 1.25f;
+        int count = Mathf.RoundToInt(sampleRate * seconds);
+        float[] samples = new float[count];
+        for (int i = 0; i < count; i++)
+        {
+            float t = (float)i / sampleRate;
+            float phase = 2f * Mathf.PI * 92f * t;
+            float engine = Mathf.Sin(phase) + .42f * Mathf.Sin(phase * 2f) +
+                           .21f * Mathf.Sin(phase * 3f) + .10f * Mathf.Sin(phase * 5f);
+            float pulse = .82f + .18f * Mathf.Sin(2f * Mathf.PI * 3.2f * t);
+            samples[i] = engine * pulse * .075f;
+        }
+        AudioClip clip = AudioClip.Create("HDI Synth Engine Loop",count,1,sampleRate,false);
+        clip.SetData(samples,0);
+        return clip;
+    }
+
+    AudioClip CreateAmbienceClip()
+    {
+        const int sampleRate = 22050;
+        const float seconds = 4f;
+        int count = Mathf.RoundToInt(sampleRate * seconds);
+        float[] samples = new float[count];
+        for (int i = 0; i < count; i++)
+        {
+            float t = (float)i / sampleRate;
+            float wind = Mathf.Sin(2f * Mathf.PI * 55f * t) * .35f +
+                         Mathf.Sin(2f * Mathf.PI * 73f * t) * .20f +
+                         Mathf.Sin(2f * Mathf.PI * 91f * t) * .12f;
+            float swell = .5f + .5f * Mathf.Sin(2f * Mathf.PI * .18f * t);
+            samples[i] = wind * swell * .06f;
+        }
+        AudioClip clip = AudioClip.Create("HDI Procedural Road Ambience",count,1,sampleRate,false);
+        clip.SetData(samples,0);
+        return clip;
     }
 
     AudioClip CreateToneClip(string clipName, float frequency, float seconds)
@@ -628,6 +750,14 @@ public class HillDriveGame : MonoBehaviour
         if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D)) keyboard += 1f;
         if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A)) keyboard -= 1f;
         throttle = Mathf.Abs(keyboard) > .01f ? keyboard : touchThrottle;
+
+        float keyboardSteer = (Input.GetKey(KeyCode.E) ? 1f : 0f) -
+                              (Input.GetKey(KeyCode.Q) ? 1f : 0f);
+        steeringInput = Mathf.Abs(keyboardSteer) > .01f ? keyboardSteer : touchSteering;
+        float keyboardTilt = (Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) -
+                             (Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+        tiltInput = Mathf.Abs(keyboardTilt) > .01f ? keyboardTilt : touchTilt;
+        collisionCooldown = Mathf.Max(0f,collisionCooldown - Time.deltaTime);
 
         if (Input.GetKeyDown(KeyCode.R)) ResetCar(true);
         if (Input.GetKeyDown(KeyCode.G)) garageOpen = !garageOpen;
@@ -661,6 +791,7 @@ public class HillDriveGame : MonoBehaviour
         if (body == null) return;
 
         float input = fuel > 0f ? throttle : 0f;
+        frontWheel.steerAngle = steeringInput * (IsBike ? 18f : 12f);
         float torque = vehicles[vehicleIndex].torque * (1f + engineLevel * .12f);
         if (boostTimer > 0f) torque *= 1.65f;
         float motor = input * torque;
@@ -675,11 +806,25 @@ public class HillDriveGame : MonoBehaviour
 
         float roll = body.rotation.eulerAngles.z;
         if (roll > 180f) roll -= 360f;
-        float stability = IsBike ? 90f : 140f;
+        float stability = IsBike ? 165f : 230f;
         body.AddTorque(Vector3.forward * -roll * stability,ForceMode.Force);
-        body.AddTorque(Vector3.forward * -body.angularVelocity.z * (IsBike ? 28f : 18f),ForceMode.Force);
+        body.AddTorque(Vector3.forward * -body.angularVelocity.z * (IsBike ? 34f : 24f),ForceMode.Force);
+        // Pitch control is the hill-climb equivalent of steering: lift or lower the nose.
+        body.AddTorque(Vector3.forward * tiltInput * (IsBike ? 115f : 180f),ForceMode.Force);
 
         SyncWheelVisuals();
+    }
+
+    void OnCollisionEnter(Collision collision)
+    {
+        if (collisionCooldown > 0f || collision == null || collision.collider == null) return;
+        if (collision.collider.gameObject.name.StartsWith("HDI Obstacle"))
+        {
+            collisionCooldown = .35f;
+            statusMessage = "Obstacle hit - adjust your tilt and speed";
+            if (soundEnabled && effectsAudio != null && impactClip != null)
+                effectsAudio.PlayOneShot(impactClip);
+        }
     }
 
     void UpdatePickups()
@@ -749,8 +894,10 @@ public class HillDriveGame : MonoBehaviour
     {
         if (engineAudio == null) return;
         float speed = body.velocity.magnitude;
-        engineAudio.pitch = Mathf.Clamp(.75f + speed * .055f + Mathf.Abs(throttle) * .2f,.65f,1.65f);
+        engineAudio.pitch = Mathf.Clamp(.72f + speed * .045f + Mathf.Abs(throttle) * .30f,.65f,1.75f);
+        engineAudio.volume = soundEnabled ? .08f + Mathf.Abs(throttle) * .10f : 0f;
         engineAudio.mute = !soundEnabled;
+        if (ambienceAudio != null) ambienceAudio.mute = !soundEnabled;
     }
 
     void ChangeMap(int index)
@@ -766,7 +913,7 @@ public class HillDriveGame : MonoBehaviour
 
     void ResetCar(bool refillFuel)
     {
-        body.position = new Vector3(startPosition.x,startPosition.y + .35f,0f);
+        body.position = new Vector3(startPosition.x,startPosition.y,0f);
         body.rotation = startRotation;
         body.velocity = Vector3.zero;
         body.angularVelocity = Vector3.zero;
@@ -811,9 +958,20 @@ public class HillDriveGame : MonoBehaviour
         float buttonH = Mathf.Clamp(Screen.height * .095f,54f,82f);
         float bottom = Screen.height - buttonH - 16f*scale;
         touchThrottle = 0f;
+        touchSteering = 0f;
+        touchTilt = 0f;
 
         if (GUI.RepeatButton(new Rect(pad,bottom,buttonW,buttonH),"◀  REVERSE",buttonStyle)) touchThrottle = -1f;
         if (GUI.RepeatButton(new Rect(Screen.width-buttonW-pad,bottom,buttonW,buttonH),"DRIVE  ▶",buttonStyle)) touchThrottle = 1f;
+
+        float miniW = Mathf.Clamp(Screen.width * .10f,64f,92f);
+        float miniH = Mathf.Clamp(Screen.height * .10f,38f,54f);
+        float centerX = Screen.width * .5f;
+        float miniY = bottom - miniH - 7f;
+        if (GUI.RepeatButton(new Rect(centerX-miniW-5f,miniY,miniW,miniH),"STEER ◀",smallStyle)) touchSteering = -1f;
+        if (GUI.RepeatButton(new Rect(centerX+5f,miniY,miniW,miniH),"STEER ▶",smallStyle)) touchSteering = 1f;
+        if (GUI.RepeatButton(new Rect(centerX-miniW-5f,miniY-miniH-5f,miniW,miniH),"NOSE UP",smallStyle)) touchTilt = 1f;
+        if (GUI.RepeatButton(new Rect(centerX+5f,miniY-miniH-5f,miniW,miniH),"NOSE DOWN",smallStyle)) touchTilt = -1f;
 
         float rightX = Screen.width - 116f*scale - pad;
         if (GUI.Button(new Rect(rightX,pad,116f*scale,36f*scale),"RESET",buttonStyle)) ResetCar(true);
@@ -822,6 +980,7 @@ public class HillDriveGame : MonoBehaviour
         {
             soundEnabled = !soundEnabled;
             if (engineAudio != null) engineAudio.mute = !soundEnabled;
+            if (ambienceAudio != null) ambienceAudio.mute = !soundEnabled;
         }
 
         if (fuel <= .1f)
@@ -830,6 +989,9 @@ public class HillDriveGame : MonoBehaviour
         if (boostTimer > 0f) GUI.Label(new Rect(Screen.width*.42f,20f,220f,24f),"BOOST " + boostTimer.ToString("0"),titleStyle);
         else if (magnetTimer > 0f) GUI.Label(new Rect(Screen.width*.42f,20f,220f,24f),"MAGNET " + magnetTimer.ToString("0"),titleStyle);
         else if (shieldTimer > 0f) GUI.Label(new Rect(Screen.width*.42f,20f,220f,24f),"SHIELD " + shieldTimer.ToString("0"),titleStyle);
+
+        GUI.Label(new Rect(pad,Screen.height-28f*scale,Screen.width*.55f,22f*scale),
+            "W/S or NOSE buttons: pitch   •   Q/E or STEER buttons: steering",smallStyle);
 
         if (garageOpen) DrawGarage();
     }
