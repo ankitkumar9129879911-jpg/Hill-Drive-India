@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Hill Drive India</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:system-ui,Arial;touch-action:none}
+canvas{display:block;width:100vw;height:100vh}.hud{position:fixed;inset:10px 12px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:8px}
+.panel{background:#101820c9;border:1px solid #ffffff35;border-radius:12px;padding:7px 11px;font-weight:700;font-size:clamp(11px,2.1vw,16px)}
+.controls{position:fixed;bottom:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 5vw;pointer-events:none}
+button{pointer-events:auto;border:2px solid #ffffff80;background:#152b39d9;color:white;border-radius:18px;font-weight:800;font-size:clamp(15px,3vw,23px);min-width:76px;min-height:58px;padding:10px 18px}
+#menu{position:fixed;inset:0;background:#08131beF;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px}
+.card{max-width:650px;width:95%;background:#142a38;border:1px solid #ffffff35;border-radius:20px;padding:20px}
+h1{margin:0 0 5px;font-size:clamp(25px,5vw,42px);color:#ffd166}.muted{color:#c7d5df}.row{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin:13px 0}.choice{min-width:115px}.primary{background:#d97706;border-color:#ffcf70}.small{font-size:12px;font-weight:500}
+</style></head><body>
+<canvas id="game"></canvas>
+<div class="hud"><div class="panel">🪙 <span id="coins">∞</span> &nbsp; 💎 ∞<br>Distance: <span id="dist">0</span> m</div><div class="panel"><span id="carname">Thar 4x4</span><br>⛽ <span id="fuel">100</span>%</div></div>
+<div class="controls"><button id="brake">BRAKE</button><button id="gas">ACCELERATE</button></div>
+<div id="menu"><div class="card"><h1>HILL DRIVE INDIA</h1><div class="muted">Drive across hills • collect coins • beat your record</div><div class="row" id="cars"></div><div class="row"><button class="primary" id="start">START DRIVE ▶</button></div><div class="small muted">Touch ACCELERATE / BRAKE. Keyboard: → or D to accelerate, ← or A to brake.<br>Original independent prototype • Unlimited test currency</div></div></div>
+<script>
+(()=>{const c=document.getElementById('game'),ctx=c.getContext('2d');let W,H,dpr=1,run=false,x=0,v=0,angle=0,fuel=100,coins=0,selected=0,gas=false,brake=false,prev=0,best=+(localStorage.bestHillIndia||0);
+const cars=[{name:'Thar 4x4',color:'#e8a33a',power:1.0},{name:'City Hatch',color:'#36b6a5',power:.9},{name:'Sport Coupe',color:'#e65b5b',power:1.2},{name:'Rally X',color:'#b38ae8',power:1.1}];
+const $=id=>document.getElementById(id);
+cars.forEach((a,i)=>{let b=document.createElement('button');b.className='choice';b.textContent=a.name;b.onclick=()=>{selected=i;document.querySelectorAll('.choice').forEach((z,j)=>z.style.outline=j===i?'3px solid #ffd166':'none');$('carname').textContent=a.name};$('cars').appendChild(b)});
+document.querySelector('.choice').style.outline='3px solid #ffd166';
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+function ground(wx){return H*.72+Math.sin(wx*.006)*H*.075+Math.sin(wx*.014+1.3)*H*.035+Math.sin(wx*.002)*H*.04}
+function drawCar(px,py){ctx.save();ctx.translate(px,py);ctx.rotate(angle);ctx.fillStyle=cars[selected].color;ctx.beginPath();ctx.roundRect(-31,-22,64,22,7);ctx.fill();ctx.fillStyle='#203746';ctx.fillRect(-13,-37,29,17);ctx.fillStyle='#bfe9f4';ctx.fillRect(-9,-34,12,11);ctx.fillRect(7,-34,6,11);for(let xx of [-20,21]){ctx.fillStyle='#101820';ctx.beginPath();ctx.arc(xx,0,10,0,7);ctx.fill();ctx.fillStyle='#aeb9c0';ctx.beginPath();ctx.arc(xx,0,4,0,7);ctx.fill()}ctx.restore()}
+function frame(t){let dt=Math.min((t-prev)/16.67||1,2);prev=t;if(run){if(gas&&fuel>0){v+=.105*cars[selected].power*dt;fuel=Math.max(0,fuel-.012*dt)}if(brake)v-=.13*dt;v*=.994;v=Math.max(-1.2,Math.min(v,5.4));x+=v*dt;angle=Math.atan2(ground(x+28)-ground(x-28),56)*.8;coins+=Math.max(0,v)*.018*dt;$('dist').textContent=Math.floor(x/8);$('coins').textContent='∞';$('fuel').textContent=Math.floor(fuel);if(x/8>best){best=Math.floor(x/8);localStorage.bestHillIndia=best}}
+ctx.clearRect(0,0,W,H);let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#68b6d8');sky.addColorStop(1,'#d6e8d5');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ctx.fillStyle='#8bb89b';ctx.beginPath();ctx.moveTo(0,H);for(let sx=0;sx<=W;sx+=8)ctx.lineTo(sx,ground(x+sx-100)*.87);ctx.lineTo(W,H);ctx.fill();
+ctx.fillStyle='#527d55';ctx.beginPath();ctx.moveTo(0,H);for(let sx=0;sx<=W;sx+=5)ctx.lineTo(sx,ground(x+sx-100));ctx.lineTo(W,H);ctx.fill();
+ctx.strokeStyle='#d4b77a';ctx.lineWidth=5;ctx.beginPath();for(let sx=0;sx<=W;sx+=5){let yy=ground(x+sx-100);if(!sx)ctx.moveTo(sx,yy);else ctx.lineTo(sx,yy)}ctx.stroke();
+for(let k=0;k<12;k++){let wx=Math.floor((x+W*.5)/180)*180+k*180, sx=wx-x+W*.5, sy=ground(wx);ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(sx,sy-32-Math.sin(wx)*6,8,0,7);ctx.fill()}
+drawCar(W*.35,ground(x+W*.35-100)-17);
+ctx.fillStyle='#ffffffcc';ctx.font='bold 13px system-ui';ctx.fillText('BEST '+best+' m',W-95,H-18);
+if(!run){ctx.fillStyle='#ffffff22';ctx.fillRect(0,0,W,H)}
+requestAnimationFrame(frame)}requestAnimationFrame(frame);
+function bind(id,which){let el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();if(which==='gas')gas=true;else brake=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>{if(which==='gas')gas=false;else brake=false}))}bind('gas','gas');bind('brake','brake');
+addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')gas=true;if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')brake=true});addEventListener('keyup',e=>{if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')gas=false;if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')brake=false});
+$('start').onclick=()=>{$('menu').style.display='none';run=true;fuel=100;x=0;v=0};
+})();
+</script></body></html>
