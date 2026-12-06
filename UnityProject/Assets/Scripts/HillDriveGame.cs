@@ -14,6 +14,9 @@ public class HillDriveGame : MonoBehaviour
     GUIStyle hudStyle, buttonStyle, titleStyle;
     int vehicleIndex;
     bool showGarage;
+    string garageMessage = "Starter vehicle unlocked";
+    readonly int[] vehicleCoinCosts = { 0, 2500, 4000, 5500, 1200, 3200, 4800 };
+    const string UnlockKeyPrefix = "HDI_VEHICLE_UNLOCK_";
     float cameraZoom = 6.2f;
 
     readonly string[] vehicleNames = {
@@ -125,6 +128,12 @@ public class HillDriveGame : MonoBehaviour
         frontVisual = CreateWheelVisual("Front Wheel");
         BuildVehicleModel();
         ConfigureVehicle(0);
+        // The starter SUV is always available. Other vehicles are bought with in-game coins.
+        if (!PlayerPrefs.HasKey(UnlockKeyPrefix + "0"))
+        {
+            PlayerPrefs.SetInt(UnlockKeyPrefix + "0", 1);
+            PlayerPrefs.Save();
+        }
     }
 
     WheelCollider CreateWheelCollider(string objectName, float x)
@@ -217,6 +226,27 @@ public class HillDriveGame : MonoBehaviour
         part.transform.localScale = scale;
         part.GetComponent<Renderer>().material = MakeMaterial(color);
         Destroy(part.GetComponent<Collider>());
+    }
+
+    bool IsVehicleUnlocked(int index)
+    {
+        return index == 0 || PlayerPrefs.GetInt(UnlockKeyPrefix + index, 0) == 1;
+    }
+
+    void BuyVehicleWithUnlimitedCoins(int index)
+    {
+        if (IsVehicleUnlocked(index))
+        {
+            ConfigureVehicle(index);
+            garageMessage = vehicleNames[index] + " selected";
+            return;
+        }
+
+        // Test economy: coin balance is intentionally unlimited, so no real payment is used.
+        PlayerPrefs.SetInt(UnlockKeyPrefix + index, 1);
+        PlayerPrefs.Save();
+        ConfigureVehicle(index);
+        garageMessage = vehicleNames[index] + " purchased with coins!";
     }
 
     void ConfigureVehicle(int index)
@@ -349,18 +379,22 @@ public class HillDriveGame : MonoBehaviour
             float x = (Screen.width-panelW)*.5f;
             float y = (Screen.height-panelH)*.5f;
             GUI.Box(new Rect(x,y,panelW,panelH), "");
-            GUI.Label(new Rect(x+12,y+10,panelW-24,32), "GARAGE  •  SELECT VEHICLE", titleStyle);
+            GUI.Label(new Rect(x+12,y+10,panelW-24,32), "GARAGE  •  COINS: UNLIMITED", titleStyle);
             for (int i=0;i<vehicleNames.Length;i++)
             {
-                float rowY = y+52+i*48;
-                if (GUI.Button(new Rect(x+14,rowY,panelW-28,40),
-                    vehicleNames[i] + (i==vehicleIndex ? "   ✓ SELECTED" : ""), buttonStyle))
+                float rowY = y+50+i*43;
+                string status = IsVehicleUnlocked(i)
+                    ? (i==vehicleIndex ? "   ✓ SELECTED" : "   OWNED")
+                    : "   BUY " + vehicleCoinCosts[i] + " COINS";
+                if (GUI.Button(new Rect(x+14,rowY,panelW-28,37),
+                    vehicleNames[i] + status, buttonStyle))
                 {
-                    ConfigureVehicle(i);
-                    showGarage = false;
+                    BuyVehicleWithUnlimitedCoins(i);
+                    if (IsVehicleUnlocked(i)) showGarage = false;
                 }
             }
-            if (GUI.Button(new Rect(x+14,y+panelH-48,panelW-28,36),"CLOSE",buttonStyle)) showGarage=false;
+            GUI.Label(new Rect(x+14,y+panelH-72,panelW-28,22), garageMessage, hudStyle);
+            if (GUI.Button(new Rect(x+14,y+panelH-44,panelW-28,34),"CLOSE",buttonStyle)) showGarage=false;
         }
     }
 }
