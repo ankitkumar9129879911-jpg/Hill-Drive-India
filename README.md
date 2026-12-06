@@ -19,5 +19,11 @@ The build creates a debug APK using GitHub Actions. It is a playable 2D WebView 
 - No payments or real-money purchases
 
 
+## Vehicle economy rules
+- Vehicles are not all free: the starter Thar-style SUV is unlocked, and other prototype vehicles require an in-game coin purchase.
+- Coins and diamonds are unlimited in test mode.
+- Vehicle unlocks are saved locally on the device.
+- No real-money payments or payment SDK are used.
+
 ## Unity 3D garage prototype
 A separate Unity 3D garage prototype is in `UnityProject/Assets/Scripts/GarageShowroom.cs`. It adds detailed generic SUV and three motorcycle blockouts, dashboard/seats, door handles/mirrors, alloy-style wheels, indicators, roof rails/roll bars, bike chain/exhaust/fairing/windshield details, drag rotation, pinch/button zoom, paint cycling, wheel-spin preview, bike steering controls and vehicle spec cards. It uses original low-poly Unity primitives. See `UNITY_3D_SETUP.md`. Source code has not yet been compiled or tested in Unity, mobile performance still needs profiling, and it is not included in the existing 2D Android APK workflow.
