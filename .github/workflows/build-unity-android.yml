@@ -10,19 +10,49 @@ jobs:
   build-android:
     name: Build Unity Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           lfs: true
 
+      - name: Check Unity license secrets
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${UNITY_LICENSE}" ]]; then
+            if [[ -z "${UNITY_EMAIL}" || -z "${UNITY_PASSWORD}" ]]; then
+              echo "::error title=Unity Personal license secrets missing::Set UNITY_EMAIL and UNITY_PASSWORD alongside UNITY_LICENSE. See UNITY_LICENSE_GUIDE.md."
+              exit 1
+            fi
+            echo "Personal license secret set detected."
+          elif [[ -n "${UNITY_SERIAL}" ]]; then
+            if [[ -z "${UNITY_EMAIL}" || -z "${UNITY_PASSWORD}" ]]; then
+              echo "::error title=Unity Professional license secrets missing::Set UNITY_EMAIL and UNITY_PASSWORD alongside UNITY_SERIAL. See UNITY_LICENSE_GUIDE.md."
+              exit 1
+            fi
+            echo "Professional license secret set detected."
+          else
+            echo "::error title=Unity license not configured::Add the appropriate Unity license secrets in Settings > Secrets and variables > Actions. See UNITY_LICENSE_GUIDE.md."
+            exit 1
+          fi
+
       - name: Build Unity project
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
         with:
           projectPath: UnityProject
-          unityVersion: 6000.3.29f1
+          unityVersion: 6000.3.30f1
           targetPlatform: Android
           buildName: HillDriveIndia
           buildPath: build/Android
