@@ -61,3 +61,38 @@ The previously mentioned `com.fingersoft.hillclimb_1.73.2.xapk` was not availabl
 ## Important build note
 
 The repository's existing GitHub Actions APK workflow builds the older Android WebView/HTML prototype. It does not compile the separate Unity project. The Unity garage/gameplay scripts are source prototypes and must be imported, compiled, and tested in Unity before a Unity Android APK can be produced.
+
+
+## XAPK package inventory (metadata only)
+
+The user re-uploaded `com.fingersoft.hillclimb_1.73.2.xapk`. The outer XAPK archive was readable and contained:
+- Base package: `com.fingersoft.hillclimb.apk`
+- Configuration splits: `config.hdpi.apk`, `config.arm64_v8a.apk`, `config.en.apk`
+- Package name: `com.fingersoft.hillclimb`
+- Display name: `Hill Climb Racing`
+- Version: `1.73.2` (version code `1016`)
+- Declared minimum SDK: `32`; target SDK: `36`
+- Package size reported in the XAPK manifest: approximately 164 MB
+
+The base APK archive inventory showed 3,719 entries, including 2,399 under `assets/`. Asset path categories include stage/environment content, garage and vehicle-related content, vehicle model data, power-ups, audio, skins, shop, events, mission cards, particles, and shaders. The asset extension inventory includes PNG, OGG, JSON, PO, plist, and shader files.
+
+This is a filename/category inventory only. No proprietary source code, artwork, 3D models, level data, or audio was extracted for reuse, decoded, copied, or imported into Hill Drive India. The inventory suggests useful *generic feature categories* to consider:
+- multiple themed stages/environments;
+- garage, vehicle selection and vehicle tuning;
+- vehicle-specific parts/tires;
+- pickups and temporary power-up categories;
+- missions/challenges and event progression;
+- collectibles, shop/progression UI;
+- sound effects, music and settings.
+
+These are design observations from archive path names, not confirmation of exact gameplay behavior. The XAPK manifest's permissions and split names are package metadata, not a gameplay feature list.
+
+## Next clean-room implementation priorities based on this inventory
+
+1. Add stage selection and a progression map with original environments.
+2. Add collectible coins and fuel pickups; keep development currency unlimited without real-money billing.
+3. Add vehicle part upgrades (engine, tires/grip, suspension, fuel capacity) using original UI and game logic.
+4. Add optional temporary boosts with balanced cooldown/duration and clear UI.
+5. Add mission cards, daily-style challenges, and event stages using original objectives and layouts.
+6. Add separate sound/music toggles and original or properly licensed audio.
+7. Connect these systems to Unity save data and the 3D garage rather than treating the HTML v3 demo as the final Unity implementation.
