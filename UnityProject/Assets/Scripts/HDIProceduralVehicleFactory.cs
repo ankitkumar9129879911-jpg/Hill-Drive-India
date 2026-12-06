@@ -6,7 +6,7 @@ using UnityEngine;
 // and contain no manufacturer emblems, third-party textures, or extracted game assets.
 public static class HDIProceduralVehicleFactory
 {
-    static readonly Dictionary<Color, Material> MaterialCache = new Dictionary<Color, Material>();
+    static readonly Dictionary<string, Material> MaterialCache = new Dictionary<string, Material>();
     static readonly Color Rubber = new Color(.025f,.028f,.032f);
     static readonly Color Glass = new Color(.075f,.19f,.24f);
     static readonly Color Metal = new Color(.48f,.52f,.56f);
@@ -223,8 +223,8 @@ public static class HDIProceduralVehicleFactory
 
     static Material GetMaterial(Color color,bool emissive=false)
     {
-        Color key=color;
-        if(MaterialCache.TryGetValue(key,out Material cached) && !emissive)return cached;
+        string key=color.ToString()+(emissive?"|EMISSIVE":"|STANDARD");
+        if(MaterialCache.TryGetValue(key,out Material cached))return cached;
         Shader shader=Shader.Find("Standard");
         if(shader==null)shader=Shader.Find("Universal Render Pipeline/Lit");
         if(shader==null)shader=Shader.Find("Sprites/Default");
@@ -235,7 +235,7 @@ public static class HDIProceduralVehicleFactory
             mat.EnableKeyword("_EMISSION");
             mat.SetColor("_EmissionColor",color*1.25f);
         }
-        if(!emissive)MaterialCache[key]=mat;
+        MaterialCache[key]=mat;
         return mat;
     }
 
