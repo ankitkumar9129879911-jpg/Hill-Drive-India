@@ -6,7 +6,7 @@ This repository is being developed as an original 3D hill-driving game. It is no
 - 3D physics world viewed from the side (orthographic camera)
 - Hilly off-road terrain
 - Drive / reverse controls, reset, distance counter
-- Unlimited coins and diamonds in the development test build
+- Unlimited coins and diamonds in the development test build; vehicles use an in-game coin unlock system, with no real-money payments
 - Original Indian and international vehicle roster planned
 
 ## Current status
@@ -16,6 +16,9 @@ The existing Android WebView/HTML build is an early 2D prototype. The new `Unity
 `UnityProject/Assets/Scripts/GarageShowroom.cs` builds an original procedural showroom and four low-poly vehicle blockouts. The SUV includes cabin dashboard/seats, door handles, mirrors, alloy-style rims, front/rear lights and indicators, roof rails/roll-cage bars, bumpers and a rear spare tyre. Motorcycle variants include chain/sprocket visuals, exhaust, sport fairings, an adventure windshield and a steerable front fork assembly. Garage UI shows vehicle name/category and placeholder speed, power, weight and grip values. Preview supports drag-to-rotate, pinch or buttons to zoom, paint cycling, vehicle selection, animated wheel spin and steering buttons. Touch and mouse input are supported.
 
 To run the garage, create/open a Unity 3D Core project, copy `GarageShowroom.cs` into `Assets/Scripts`, create an empty GameObject named `GarageBootstrap`, attach the `GarageShowroom` component, and press Play. The script creates its own showroom camera if the scene has no Main Camera. All geometry is made from Unity primitives: original low-poly blockouts, not manufacturer-accurate models or licensed production assets.
+
+## Vehicle economy (prototype)
+The driving garage starts with the Thar-style SUV available. Other prototype vehicles are locked and display an in-game coin price. Because the development build has an unlimited coin balance, selecting BUY unlocks the vehicle immediately and saves the unlock locally with PlayerPrefs. This is an in-game progression simulation only: it does not charge money or connect to a payment service. The current Unity driving prototype has seven generic vehicle classes; it is not yet the full planned Indian/global vehicle roster. Diamond balance is displayed as unlimited for testing but is not yet used by a gameplay feature.
 
 ## Run the 3D prototype
 1. Install Unity Hub and a current Unity 3D LTS editor.
