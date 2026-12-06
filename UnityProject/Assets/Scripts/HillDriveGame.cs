@@ -1,20 +1,31 @@
 using UnityEngine;
 
-// Original Hill Drive India 3D side-view prototype.
-// Procedural scene and placeholder vehicles; replace with licensed/original art later.
+// Hill Drive India: procedural 3D side-view prototype.
+// Uses WheelColliders for suspension/grip. Vehicle geometry is original placeholder art.
 public class HillDriveGame : MonoBehaviour
 {
     Rigidbody carBody;
-    HingeJoint rearJoint, frontJoint;
-    Transform rearWheel, frontWheel;
-    Renderer bodyRenderer;
+    WheelCollider rearCollider, frontCollider;
+    Transform rearVisual, frontVisual, vehicleVisual;
+    Camera gameCamera;
     float throttle, touchThrottle, distance;
     Vector3 startPosition;
-    GUIStyle hudStyle, buttonStyle;
+    Quaternion startRotation;
+    GUIStyle hudStyle, buttonStyle, titleStyle;
     int vehicleIndex;
     bool showGarage;
-    string[] vehicleNames = { "Mahindra Thar 4x4", "Scorpio-style SUV", "BMW-style Coupe", "Audi-style Sport", "Splendor-style Bike", "KTM-style Bike" };
-    Color[] vehicleColors = { new Color(.12f,.42f,.78f), new Color(.18f,.2f,.23f), new Color(.12f,.12f,.14f), new Color(.65f,.08f,.08f), new Color(.1f,.1f,.1f), new Color(1f,.35f,.04f) };
+    float cameraZoom = 6.2f;
+
+    readonly string[] vehicleNames = {
+        "Thar 4x4", "Scorpio SUV", "Sport Coupe", "Rally Sport",
+        "Splendor Bike", "KTM Bike", "Adventure Bike"
+    };
+    readonly Color[] vehicleColors = {
+        new Color(.12f,.42f,.78f), new Color(.16f,.19f,.22f),
+        new Color(.12f,.12f,.14f), new Color(.68f,.08f,.06f),
+        new Color(.08f,.08f,.08f), new Color(1f,.35f,.04f),
+        new Color(.1f,.38f,.22f)
+    };
     bool IsBike { get { return vehicleIndex >= 4; } }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -29,11 +40,13 @@ public class HillDriveGame : MonoBehaviour
         Application.targetFrameRate = 60;
         BuildLighting();
         BuildTerrain();
-        BuildCar();
+        BuildVehiclePhysics();
         BuildCamera();
         startPosition = carBody.position;
-        hudStyle = new GUIStyle { fontSize = 20, normal = { textColor = Color.white } };
-        buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = 17, fontStyle = FontStyle.Bold };
+        startRotation = carBody.rotation;
+        hudStyle = new GUIStyle { fontSize = Mathf.Clamp(Screen.height / 38, 14, 24), normal = { textColor = Color.white } };
+        buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.Clamp(Screen.height / 42, 14, 22), fontStyle = FontStyle.Bold };
+        titleStyle = new GUIStyle(hudStyle) { fontStyle = FontStyle.Bold, fontSize = Mathf.Clamp(Screen.height / 30, 17, 28) };
     }
 
     void BuildLighting()
@@ -43,12 +56,12 @@ public class HillDriveGame : MonoBehaviour
         light.type = LightType.Directional;
         light.intensity = 1.15f;
         sun.transform.rotation = Quaternion.Euler(45, -25, 0);
-        RenderSettings.ambientLight = new Color(.55f, .58f, .65f);
+        RenderSettings.ambientLight = new Color(.58f, .6f, .66f);
     }
 
     void BuildTerrain()
     {
-        const int segments = 420;
+        const int segments = 520;
         const float step = .55f;
         var vertices = new Vector3[(segments + 1) * 2];
         var triangles = new int[segments * 6];
@@ -65,24 +78,23 @@ public class HillDriveGame : MonoBehaviour
                 triangles[t + 3] = v + 1; triangles[t + 4] = v + 2; triangles[t + 5] = v + 3;
             }
         }
-        var mesh = new Mesh { name = "ProceduralBumpyHills" };
+        var mesh = new Mesh { name = "ProceduralOffroadHills" };
         mesh.vertices = vertices;
         mesh.triangles = triangles;
         mesh.RecalculateNormals();
         var ground = new GameObject("Hilly Offroad Terrain");
         ground.AddComponent<MeshFilter>().sharedMesh = mesh;
-        ground.AddComponent<MeshRenderer>().material = MakeMaterial(new Color(.22f, .48f, .24f));
+        ground.AddComponent<MeshRenderer>().material = MakeMaterial(new Color(.22f, .46f, .22f));
         ground.AddComponent<MeshCollider>().sharedMesh = mesh;
 
-        // Distant layered mountain silhouettes for depth.
-        for (int i = 0; i < 18; i++)
+        for (int i = 0; i < 24; i++)
         {
-            var hill = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            hill.name = "Distant Mountain";
-            hill.transform.position = new Vector3(i * 13f - 5f, -1.5f + (i % 3) * .4f, 5f);
-            hill.transform.localScale = new Vector3(13f, 7f + (i % 4), 2f);
-            hill.GetComponent<Renderer>().material = MakeMaterial(new Color(.34f, .48f, .38f));
-            Destroy(hill.GetComponent<Collider>());
+            var mountain = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            mountain.name = "Distant Mountain";
+            mountain.transform.position = new Vector3(i * 12f - 6f, -1.8f + (i % 3) * .35f, 5f);
+            mountain.transform.localScale = new Vector3(13f, 7f + (i % 4), 2f);
+            mountain.GetComponent<Renderer>().material = MakeMaterial(new Color(.34f, .48f, .39f));
+            Destroy(mountain.GetComponent<Collider>());
         }
     }
 
@@ -92,89 +104,158 @@ public class HillDriveGame : MonoBehaviour
              + Mathf.Sin(x * 1.7f) * .12f + Mathf.PerlinNoise((x + 100f) * .09f, .3f) * .7f;
     }
 
-    void BuildCar()
+    void BuildVehiclePhysics()
     {
-        var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        body.name = "Player Vehicle";
-        body.transform.position = new Vector3(0, 1.35f, 0);
-        bodyRenderer = body.GetComponent<Renderer>();
-        carBody = body.AddComponent<Rigidbody>();
-        carBody.mass = 850;
-        carBody.centerOfMass = new Vector3(0, -.3f, 0);
+        var root = new GameObject("Player Vehicle Physics");
+        root.transform.position = new Vector3(0, 1.25f, 0);
+        carBody = root.AddComponent<Rigidbody>();
+        carBody.mass = 850f;
+        carBody.drag = .04f;
+        carBody.angularDrag = 1.8f;
         carBody.interpolation = RigidbodyInterpolation.Interpolate;
-        carBody.collisionDetectionMode = CollisionDetectionMode.Continuous;
-        rearJoint = CreateWheel(new Vector3(-.72f, .68f, 0), out rearWheel);
-        frontJoint = CreateWheel(new Vector3(.72f, .68f, 0), out frontWheel);
-        ApplyVehicle(0);
+        carBody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        carBody.centerOfMass = new Vector3(0, -.34f, 0);
+        root.AddComponent<BoxCollider>().size = new Vector3(2.1f, .62f, .72f);
+
+        vehicleVisual = new GameObject("Vehicle Model").transform;
+        vehicleVisual.SetParent(root.transform, false);
+        rearCollider = CreateWheelCollider("Rear Suspension", -.72f);
+        frontCollider = CreateWheelCollider("Front Suspension", .72f);
+        rearVisual = CreateWheelVisual("Rear Wheel");
+        frontVisual = CreateWheelVisual("Front Wheel");
+        BuildVehicleModel();
+        ConfigureVehicle(0);
     }
 
-    HingeJoint CreateWheel(Vector3 localPosition, out Transform wheelTransform)
+    WheelCollider CreateWheelCollider(string objectName, float x)
+    {
+        var go = new GameObject(objectName);
+        go.transform.SetParent(carBody.transform, false);
+        go.transform.localPosition = new Vector3(x, -.35f, 0);
+        // Rotate the standard WheelCollider so the vehicle drives along the screen's X axis.
+        go.transform.localRotation = Quaternion.Euler(0, 90, 0);
+        var wheel = go.AddComponent<WheelCollider>();
+        wheel.radius = .42f;
+        wheel.suspensionDistance = .28f;
+        wheel.mass = 22f;
+        wheel.wheelDampingRate = 1.4f;
+        JointSpring spring = wheel.suspensionSpring;
+        spring.spring = 30000f;
+        spring.damper = 4200f;
+        spring.targetPosition = .48f;
+        wheel.suspensionSpring = spring;
+        wheel.forceAppPointDistance = .12f;
+        SetGrip(wheel, 1.65f, 1.9f);
+        return wheel;
+    }
+
+    void SetGrip(WheelCollider wheel, float forwardGrip, float sideGrip)
+    {
+        WheelFrictionCurve forward = wheel.forwardFriction;
+        forward.extremumSlip = .35f;
+        forward.extremumValue = 1f;
+        forward.asymptoteSlip = .8f;
+        forward.asymptoteValue = .72f;
+        forward.stiffness = forwardGrip;
+        wheel.forwardFriction = forward;
+
+        WheelFrictionCurve sideways = wheel.sidewaysFriction;
+        sideways.extremumSlip = .22f;
+        sideways.extremumValue = 1f;
+        sideways.asymptoteSlip = .55f;
+        sideways.asymptoteValue = .75f;
+        sideways.stiffness = sideGrip;
+        wheel.sidewaysFriction = sideways;
+    }
+
+    Transform CreateWheelVisual(string label)
     {
         var wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        wheel.name = "All-Terrain Wheel";
-        wheel.transform.position = carBody.transform.TransformPoint(localPosition);
-        wheel.transform.rotation = Quaternion.Euler(90, 0, 0);
+        wheel.name = label;
+        wheel.transform.SetParent(carBody.transform, false);
         wheel.transform.localScale = new Vector3(.82f, .22f, .82f);
-        wheel.GetComponent<Renderer>().material = MakeMaterial(new Color(.07f,.07f,.08f));
-        var rb = wheel.AddComponent<Rigidbody>();
-        rb.mass = 24;
-        rb.interpolation = RigidbodyInterpolation.Interpolate;
-        var joint = wheel.AddComponent<HingeJoint>();
-        joint.connectedBody = carBody;
-        joint.autoConfigureConnectedAnchor = false;
-        joint.anchor = Vector3.zero;
-        joint.connectedAnchor = localPosition;
-        joint.axis = Vector3.forward;
-        joint.useMotor = true;
-        joint.motor = new JointMotor { force = 2400, targetVelocity = 0, freeSpin = false };
-        wheelTransform = wheel.transform;
-        return joint;
+        wheel.GetComponent<Renderer>().material = MakeMaterial(new Color(.055f,.055f,.06f));
+        Destroy(wheel.GetComponent<Collider>());
+        return wheel.transform;
     }
 
-    void ApplyVehicle(int index)
+    void BuildVehicleModel()
+    {
+        for (int i = vehicleVisual.childCount - 1; i >= 0; i--)
+            Destroy(vehicleVisual.GetChild(i).gameObject);
+
+        Color paint = vehicleColors[vehicleIndex];
+        bool bike = IsBike;
+        if (bike)
+        {
+            AddPart("Fuel Tank", PrimitiveType.Sphere, new Vector3(0,.05f,0), new Vector3(.72f,.42f,.5f), paint);
+            AddPart("Seat", PrimitiveType.Cube, new Vector3(-.18f,.34f,0), new Vector3(.78f,.13f,.42f), Color.black);
+            AddPart("Engine", PrimitiveType.Cube, new Vector3(0,-.22f,0), new Vector3(.38f,.38f,.38f), new Color(.35f,.36f,.38f));
+            AddPart("Front Fork", PrimitiveType.Cylinder, new Vector3(.56f,-.02f,0), new Vector3(.09f,.72f,.09f), new Color(.7f,.7f,.72f));
+            AddPart("Handlebar", PrimitiveType.Cube, new Vector3(.66f,.42f,0), new Vector3(.4f,.07f,.12f), Color.black);
+            AddPart("Rear Fender", PrimitiveType.Cube, new Vector3(-.57f,.17f,0), new Vector3(.42f,.08f,.46f), paint);
+        }
+        else
+        {
+            float length = vehicleIndex == 0 ? 2.15f : 2.35f;
+            AddPart("Lower Chassis", PrimitiveType.Cube, new Vector3(0,-.08f,0), new Vector3(length,.48f,.72f), paint);
+            AddPart("Cabin", PrimitiveType.Cube, new Vector3(-.08f,.39f,0), new Vector3(vehicleIndex == 0 ? 1.15f : 1.3f,.62f,.66f), paint);
+            AddPart("Front Bonnet", PrimitiveType.Cube, new Vector3(.72f,.22f,0), new Vector3(.62f,.25f,.7f), paint);
+            AddPart("Window Front", PrimitiveType.Cube, new Vector3(.22f,.43f,-.012f), new Vector3(.42f,.35f,.68f), new Color(.18f,.3f,.38f));
+            AddPart("Window Rear", PrimitiveType.Cube, new Vector3(-.35f,.43f,-.012f), new Vector3(.42f,.35f,.68f), new Color(.18f,.3f,.38f));
+            AddPart("Front Bumper", PrimitiveType.Cube, new Vector3(1.18f,-.12f,0), new Vector3(.16f,.18f,.8f), Color.gray);
+            AddPart("Roof Rack", PrimitiveType.Cube, new Vector3(-.08f,.76f,0), new Vector3(1.12f,.07f,.78f), Color.black);
+        }
+    }
+
+    void AddPart(string label, PrimitiveType shape, Vector3 position, Vector3 scale, Color color)
+    {
+        var part = GameObject.CreatePrimitive(shape);
+        part.name = label;
+        part.transform.SetParent(vehicleVisual, false);
+        part.transform.localPosition = position;
+        part.transform.localScale = scale;
+        part.GetComponent<Renderer>().material = MakeMaterial(color);
+        Destroy(part.GetComponent<Collider>());
+    }
+
+    void ConfigureVehicle(int index)
     {
         vehicleIndex = (index + vehicleNames.Length) % vehicleNames.Length;
         bool bike = IsBike;
-        carBody.mass = bike ? 180 : (vehicleIndex == 0 ? 850 : 1050);
-        carBody.centerOfMass = new Vector3(0, bike ? -.12f : -.3f, 0);
-        carBody.transform.localScale = bike ? new Vector3(1.35f,.38f,.42f) : new Vector3(vehicleIndex == 2 || vehicleIndex == 3 ? 2.35f : 2.25f, bike ? .38f : .72f, .72f);
-        bodyRenderer.material = MakeMaterial(vehicleColors[vehicleIndex]);
-        float spacing = bike ? .78f : .72f;
-        float radius = bike ? .46f : .41f;
-        SetWheelAnchor(rearJoint, rearWheel, new Vector3(-spacing, .68f, 0), radius);
-        SetWheelAnchor(frontJoint, frontWheel, new Vector3(spacing, .68f, 0), radius);
+        carBody.mass = bike ? 210f : (vehicleIndex == 0 ? 1050f : 1250f);
+        carBody.centerOfMass = new Vector3(0, bike ? -.12f : -.36f, 0);
+        rearCollider.mass = bike ? 12f : 26f;
+        frontCollider.mass = bike ? 12f : 26f;
+        float wheelRadius = bike ? .34f : (vehicleIndex == 0 ? .46f : .42f);
+        rearCollider.radius = wheelRadius;
+        frontCollider.radius = wheelRadius;
+        float spacing = bike ? .78f : .82f;
+        rearCollider.transform.localPosition = new Vector3(-spacing, bike ? -.28f : -.36f, 0);
+        frontCollider.transform.localPosition = new Vector3(spacing, bike ? -.28f : -.36f, 0);
+        rearCollider.suspensionDistance = bike ? .2f : .3f;
+        frontCollider.suspensionDistance = bike ? .2f : .3f;
+        SetGrip(rearCollider, bike ? 1.25f : 1.8f, bike ? 1.35f : 2.0f);
+        SetGrip(frontCollider, bike ? 1.2f : 1.7f, bike ? 1.3f : 1.9f);
+        BuildVehicleModel();
         carBody.velocity = Vector3.zero;
         carBody.angularVelocity = Vector3.zero;
-    }
-
-    void SetWheelAnchor(HingeJoint joint, Transform wheel, Vector3 anchor, float radius)
-    {
-        joint.connectedAnchor = anchor;
-        wheel.position = carBody.transform.TransformPoint(anchor);
-        wheel.localScale = new Vector3(radius * 2f, .22f, radius * 2f);
+        carBody.rotation = Quaternion.identity;
+        SyncWheelVisuals();
     }
 
     void BuildCamera()
     {
-        var cameraObject = new GameObject("Side View Camera");
-        var cam = cameraObject.AddComponent<Camera>();
-        cam.orthographic = true;
-        cam.orthographicSize = 6.2f;
-        cam.backgroundColor = new Color(.48f, .75f, .94f);
-        cam.clearFlags = CameraClearFlags.SolidColor;
-        cameraObject.transform.position = new Vector3(0, 5, -19);
-        cameraObject.transform.rotation = Quaternion.LookRotation(new Vector3(0, -.18f, 1));
-        cameraObject.AddComponent<HillDriveCamera>().target = carBody.transform;
-        cameraObject.tag = "MainCamera";
-    }
-
-    Material MakeMaterial(Color color)
-    {
-        Shader shader = Shader.Find("Standard");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
-        var material = new Material(shader);
-        material.color = color;
-        return material;
+        var go = new GameObject("Side View Camera");
+        gameCamera = go.AddComponent<Camera>();
+        gameCamera.orthographic = true;
+        gameCamera.orthographicSize = cameraZoom;
+        gameCamera.backgroundColor = new Color(.48f,.75f,.94f);
+        gameCamera.clearFlags = CameraClearFlags.SolidColor;
+        go.transform.position = new Vector3(0,5,-19);
+        go.transform.rotation = Quaternion.LookRotation(new Vector3(0,-.18f,1));
+        go.AddComponent<HillDriveCamera>().target = carBody.transform;
+        go.tag = "MainCamera";
     }
 
     void Update()
@@ -193,54 +274,93 @@ public class HillDriveGame : MonoBehaviour
     void FixedUpdate()
     {
         if (carBody == null) return;
-        SetMotor(rearJoint, -throttle * (IsBike ? 520 : 420));
-        SetMotor(frontJoint, -throttle * (IsBike ? 520 : 420));
-        if (Mathf.Abs(throttle) > .01f)
-            carBody.AddTorque(Vector3.forward * -throttle * (IsBike ? 520f : 850f), ForceMode.Force);
+        float torque = IsBike ? 420f : (vehicleIndex == 0 ? 850f : 700f);
+        float motor = throttle * torque;
+        rearCollider.motorTorque = motor;
+        frontCollider.motorTorque = IsBike ? 0f : motor * .72f;
+        rearCollider.brakeTorque = Mathf.Abs(throttle) < .01f ? 20f : 0f;
+        frontCollider.brakeTorque = Mathf.Abs(throttle) < .01f ? 12f : 0f;
+
+        // Gentle roll stabilisation for a controllable side-view game.
+        float roll = carBody.rotation.eulerAngles.z;
+        if (roll > 180f) roll -= 360f;
+        carBody.AddTorque(Vector3.forward * -roll * (IsBike ? 95f : 145f), ForceMode.Force);
+        if (IsBike)
+            carBody.AddTorque(Vector3.forward * -carBody.angularVelocity.z * 28f, ForceMode.Force);
+        SyncWheelVisuals();
     }
 
-    void SetMotor(HingeJoint joint, float speed)
+    void SyncWheelVisuals()
     {
-        if (joint == null) return;
-        var motor = joint.motor;
-        motor.targetVelocity = speed;
-        joint.motor = motor;
+        SyncWheel(rearCollider, rearVisual);
+        SyncWheel(frontCollider, frontVisual);
+    }
+
+    void SyncWheel(WheelCollider collider, Transform visual)
+    {
+        if (collider == null || visual == null) return;
+        Vector3 position;
+        Quaternion rotation;
+        collider.GetWorldPose(out position, out rotation);
+        visual.position = position;
+        visual.rotation = rotation * Quaternion.Euler(90,0,0);
     }
 
     void ResetCar()
     {
-        carBody.position = new Vector3(startPosition.x, startPosition.y + 1.5f, 0);
-        carBody.rotation = Quaternion.identity;
+        carBody.position = new Vector3(startPosition.x, startPosition.y + 1.2f, 0);
+        carBody.rotation = startRotation;
         carBody.velocity = Vector3.zero;
         carBody.angularVelocity = Vector3.zero;
+        rearCollider.motorTorque = 0;
+        frontCollider.motorTorque = 0;
+    }
+
+    Material MakeMaterial(Color color)
+    {
+        Shader shader = Shader.Find("Standard");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+        var material = new Material(shader);
+        material.color = color;
+        return material;
     }
 
     void OnGUI()
     {
-        GUI.Label(new Rect(16, 12, 440, 30), "HILL DRIVE INDIA  |  3D SIDE VIEW", hudStyle);
-        GUI.Label(new Rect(16, 42, 300, 28), "Vehicle: " + vehicleNames[vehicleIndex], hudStyle);
-        GUI.Label(new Rect(16, 72, 280, 28), "Distance: " + distance.ToString("0") + " m", hudStyle);
-        GUI.Label(new Rect(16, 102, 450, 28), "Coins: UNLIMITED     Diamonds: UNLIMITED", hudStyle);
+        float scale = Mathf.Clamp(Screen.height / 800f, .72f, 1.25f);
+        float pad = 14f * scale;
+        GUI.Label(new Rect(pad,pad,460*scale,30*scale), "HILL DRIVE INDIA  |  3D", titleStyle);
+        GUI.Label(new Rect(pad,pad+32*scale,360*scale,26*scale), vehicleNames[vehicleIndex] + "   •   " + distance.ToString("0") + " m", hudStyle);
+        GUI.Label(new Rect(pad,pad+60*scale,420*scale,26*scale), "Coins: ∞     Diamonds: ∞  (test mode)", hudStyle);
 
-        // RepeatButton stays active while the player holds the screen button.
+        float buttonW = Mathf.Clamp(Screen.width * .22f, 105f, 170f);
+        float buttonH = Mathf.Clamp(Screen.height * .095f, 54f, 82f);
+        float bottom = Screen.height - buttonH - 18f*scale;
         touchThrottle = 0;
-        if (GUI.RepeatButton(new Rect(18, Screen.height - 82, 140, 62), "REVERSE", buttonStyle)) touchThrottle = -1;
-        if (GUI.RepeatButton(new Rect(Screen.width - 158, Screen.height - 82, 140, 62), "DRIVE", buttonStyle)) touchThrottle = 1;
-        if (GUI.Button(new Rect(Screen.width - 128, 16, 110, 42), "RESET", buttonStyle)) ResetCar();
-        if (GUI.Button(new Rect(Screen.width - 128, 64, 110, 42), "GARAGE", buttonStyle)) showGarage = !showGarage;
+        if (GUI.RepeatButton(new Rect(pad,bottom,buttonW,buttonH), "◀  REVERSE", buttonStyle)) touchThrottle = -1;
+        if (GUI.RepeatButton(new Rect(Screen.width-buttonW-pad,bottom,buttonW,buttonH), "DRIVE  ▶", buttonStyle)) touchThrottle = 1;
+        if (GUI.Button(new Rect(Screen.width-112*scale-pad,pad,112*scale,38*scale), "RESET", buttonStyle)) ResetCar();
+        if (GUI.Button(new Rect(Screen.width-112*scale-pad,pad+44*scale,112*scale,38*scale), "GARAGE", buttonStyle)) showGarage = !showGarage;
 
         if (showGarage)
         {
-            GUI.Box(new Rect(Screen.width * .5f - 175, Screen.height * .5f - 145, 350, 290), "GARAGE — TEST VEHICLES");
-            for (int i = 0; i < vehicleNames.Length; i++)
+            float panelW = Mathf.Min(Screen.width-30f, 390f);
+            float panelH = Mathf.Min(Screen.height-40f, 440f);
+            float x = (Screen.width-panelW)*.5f;
+            float y = (Screen.height-panelH)*.5f;
+            GUI.Box(new Rect(x,y,panelW,panelH), "");
+            GUI.Label(new Rect(x+12,y+10,panelW-24,32), "GARAGE  •  SELECT VEHICLE", titleStyle);
+            for (int i=0;i<vehicleNames.Length;i++)
             {
-                if (GUI.Button(new Rect(Screen.width * .5f - 155, Screen.height * .5f - 112 + i * 38, 310, 34),
-                    vehicleNames[i] + (i == vehicleIndex ? "  ✓" : ""), buttonStyle))
+                float rowY = y+52+i*48;
+                if (GUI.Button(new Rect(x+14,rowY,panelW-28,40),
+                    vehicleNames[i] + (i==vehicleIndex ? "   ✓ SELECTED" : ""), buttonStyle))
                 {
-                    ApplyVehicle(i);
+                    ConfigureVehicle(i);
                     showGarage = false;
                 }
             }
+            if (GUI.Button(new Rect(x+14,y+panelH-48,panelW-28,36),"CLOSE",buttonStyle)) showGarage=false;
         }
     }
 }
@@ -248,10 +368,11 @@ public class HillDriveGame : MonoBehaviour
 public class HillDriveCamera : MonoBehaviour
 {
     public Transform target;
+    Vector3 velocity;
     void LateUpdate()
     {
         if (target == null) return;
-        Vector3 desired = new Vector3(target.position.x, target.position.y + 4.2f, -19);
-        transform.position = Vector3.Lerp(transform.position, desired, Time.deltaTime * 4f);
+        Vector3 desired = new Vector3(target.position.x, target.position.y + 4.0f, -19f);
+        transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, .18f);
     }
 }
